@@ -1,23 +1,21 @@
-"""Clustering page: experiment setup, honestly disabled until the engine exists."""
+"""Run the custom K-Means pipeline on the current document collection."""
 
 from __future__ import annotations
 
+import pandas as pd
 import streamlit as st
 
-from modules.app_state import documents, init_session_state
+from modules.app_state import CLUSTERING_RESULT_KEY, documents, init_session_state
+from modules.clustering_pipeline import cluster_documents
 from modules.document_manager import dataset_summary
-from ui import preview
 from ui.components import (
     empty_state,
     esc,
     head_row,
-    notice,
     page_enter,
     panel_header,
-    preview_notice,
     steps,
 )
-from ui.navigation import preview_enabled
 
 init_session_state()
 
@@ -25,7 +23,7 @@ _STEPS = (
     ("Place K starting centroids.", ""),
     ("Assign each document to its nearest centroid.", ""),
     ("Move each centroid to the mean of its documents.", ""),
-    ("Repeat until no document changes cluster.", ""),
+    ("Repeat until centroid movement is small or the limit is reached.", ""),
 )
 
 
@@ -61,7 +59,6 @@ def _render_setup(
     files: int,
     *,
     enabled: bool,
-    sample: bool = False,
 ) -> None:
     main_column, side_column = st.columns([1, 0.42], gap="large")
 
@@ -76,16 +73,16 @@ def _render_setup(
             panel_header("Number of clusters (K)")
             k = st.slider(
                 "Number of clusters (K)",
-                2,
-                8,
-                4,
+                1,
+                min(8, max(count, 1)),
+                min(4, max(count, 1)),
                 disabled=not enabled,
                 label_visibility="collapsed",
                 key="clustering-k",
             )
             st.caption(
                 "How many topic groups to create. Too few mixes topics together; "
-                "too many splits one topic apart. Range is 2 to 8."
+                f"too many splits one topic apart. Range is 1 to {min(8, count)}."
             )
 
         init_column, iterations_column = st.columns(2, gap="medium")
@@ -113,7 +110,7 @@ def _render_setup(
                     key="clustering-iterations",
                 )
                 st.caption(
-                    "Stops the run at this limit if assignments are still changing."
+                    "Stops the run at this limit if centroids have not settled."
                 )
 
     with side_column:
@@ -127,25 +124,15 @@ def _render_setup(
                 f"<dt>Iteration limit</dt><dd>{int(iterations)}</dd>"
                 "</dl>"
             )
-            st.button(
+            run_clicked = st.button(
                 "Run clustering",
                 icon=":material/play_arrow:",
                 type="primary",
-                disabled=True,
+                disabled=not enabled,
                 width="stretch",
                 key="clustering-run",
             )
-            if sample:
-                st.caption("Preview only — no run is executed.")
-                if st.button(
-                    "View sample result",
-                    icon=":material/arrow_forward:",
-                    width="stretch",
-                    key="clustering-see-result",
-                ):
-                    st.switch_page("pages/4_Visualization.py")
-            else:
-                st.caption("Connect the K-Means engine to run an experiment.")
+            st.caption("Runs custom K-Means on the imported document text.")
 
         with st.container(key="panel-how"):
             panel_header("How a run works")
@@ -158,6 +145,46 @@ def _render_setup(
                 + "</ol>"
             )
 
+    if run_clicked:
+        try:
+            with st.spinner("Preprocessing documents and fitting custom K-Means…"):
+                result = cluster_documents(
+                    documents(),
+                    int(k),
+                    initialization=initialization,
+                    max_iter=int(iterations),
+                )
+            result["document_signature"] = tuple(
+                (record.get("id"), record.get("content")) for record in documents()
+            )
+            st.session_state[CLUSTERING_RESULT_KEY] = result
+            st.success("Clustering completed on the current document collection.")
+        except (ValueError, TypeError) as exc:
+            st.error(f"Could not run clustering: {exc}")
+
+    result = st.session_state.get(CLUSTERING_RESULT_KEY)
+    current_signature = tuple((record.get("id"), record.get("content")) for record in documents())
+    if result and result.get("document_signature") == current_signature:
+        st.markdown("### Cluster assignments")
+        metric_columns = st.columns(3)
+        metric_columns[0].metric("Documents", len(result["labels"]))
+        metric_columns[1].metric("Iterations", result["n_iterations"])
+        metric_columns[2].metric("Final SSE", f"{result['sse_history'][-1]:.4f}")
+        st.caption(
+            f"Initialization: {result['initialization'].replace('_', ' ').title()} · "
+            f"Converged: {'yes' if result['converged'] else 'no'}"
+        )
+        by_id = {record["id"]: record for record in documents()}
+        assignment_rows = [
+            {
+                "Document ID": assignment["document_id"],
+                "Title": by_id[assignment["document_id"]].get("title", "Untitled document"),
+                "Cluster": assignment["cluster"] + 1,
+            }
+            for assignment in result["assignments"]
+        ]
+        st.dataframe(pd.DataFrame(assignment_rows), hide_index=True, width="stretch")
+
 
 def render() -> None:
     """Render the Clustering page."""
@@ -167,26 +194,12 @@ def render() -> None:
             "Each run splits the collection into K groups of similar documents.",
         )
 
-        if preview_enabled():
-            preview_notice("The K-Means engine is not built in the app yet.")
-            sample = preview.summary()
-            _render_setup(sample["documents"], sample["files"], enabled=True, sample=True)
+        stored = documents()
+        if not stored:
+            _render_empty()
         else:
-            notice(
-                "Not built yet",
-                "TF-IDF vectorization, K-Means and iteration tracking are not implemented "
-                "in this application yet. The controls below show the planned setup.",
-            )
-            stored = documents()
-            if not stored:
-                _render_empty()
-            else:
-                summary = dataset_summary(stored)
-                _render_setup(
-                    summary["documents"],
-                    summary["files"],
-                    enabled=False,
-                )
+            summary = dataset_summary(stored)
+            _render_setup(summary["documents"], summary["files"], enabled=True)
 
 
 render()

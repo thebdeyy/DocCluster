@@ -12,6 +12,7 @@ SELECTED_DOCUMENT_KEY = "selected_document_id"
 PAGE_KEY = "doc_page"
 PAGE_SIZE_KEY = "doc_page_size"
 FLASH_KEY = "flash_message"
+CLUSTERING_RESULT_KEY = "clustering_result"
 
 
 def init_session_state() -> None:
@@ -22,6 +23,7 @@ def init_session_state() -> None:
     st.session_state.setdefault(PAGE_KEY, 0)
     st.session_state.setdefault(PAGE_SIZE_KEY, 10)
     st.session_state.setdefault(FLASH_KEY, None)
+    st.session_state.setdefault(CLUSTERING_RESULT_KEY, None)
 
 
 def documents() -> list[dict[str, object]]:
@@ -41,6 +43,7 @@ def reset_documents() -> None:
     st.session_state[SELECTED_DOCUMENT_KEY] = None
     st.session_state[PAGE_KEY] = 0
     st.session_state[FLASH_KEY] = None
+    st.session_state[CLUSTERING_RESULT_KEY] = None
 
 
 def upload_fingerprint(filename: str, payload: bytes) -> str:
