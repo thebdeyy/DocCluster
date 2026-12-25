@@ -1,9 +1,11 @@
 from pathlib import Path
 
+import pytest
 from streamlit.testing.v1 import AppTest
 
 
-def test_clustering_page_shows_topic_labels_without_run_metrics():
+@pytest.mark.parametrize("k", [2, 3])
+def test_clustering_page_groups_documents_by_selected_k_without_run_metrics(k):
     page_path = Path(__file__).resolve().parents[1] / "pages" / "3_Clustering.py"
     app = AppTest.from_file(page_path, default_timeout=15)
     app.session_state["documents"] = [
@@ -36,12 +38,20 @@ def test_clustering_page_shows_topic_labels_without_run_metrics():
             "category": None,
         },
     ]
-    app.session_state["clustering-k"] = 2
+    app.session_state["clustering-k"] = k
     app.run()
     app.button[0].click().run()
 
-    assert len(app.dataframe) == 1
-    displayed = app.dataframe[0].value
-    assert "Topic" in displayed.columns
-    assert displayed["Topic"].str.startswith("Topic ").all()
+    assert len(app.dataframe) == k
+    displayed_ids = []
+    for table in app.dataframe:
+        displayed = table.value
+        assert list(displayed.columns) == ["Document ID", "Title"]
+        displayed_ids.extend(displayed["Document ID"].tolist())
+    assert sorted(displayed_ids) == [
+        "DOC-0001",
+        "DOC-0002",
+        "DOC-0003",
+        "DOC-0004",
+    ]
     assert not app.metric

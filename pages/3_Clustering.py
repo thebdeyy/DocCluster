@@ -165,17 +165,34 @@ def _render_setup(
     result = st.session_state.get(CLUSTERING_RESULT_KEY)
     current_signature = tuple((record.get("id"), record.get("content")) for record in documents())
     if result and result.get("document_signature") == current_signature:
-        st.markdown("### Topics and documents")
+        st.markdown(f"### {len(result['cluster_labels'])} topic groups")
         by_id = {record["id"]: record for record in documents()}
-        assignment_rows = [
-            {
-                "Document ID": assignment["document_id"],
-                "Title": by_id[assignment["document_id"]].get("title", "Untitled document"),
-                "Topic": assignment["cluster_label"],
-            }
-            for assignment in result["assignments"]
-        ]
-        st.dataframe(pd.DataFrame(assignment_rows), hide_index=True, width="stretch")
+        assignments_by_cluster = {
+            cluster_index: [] for cluster_index in range(len(result["cluster_labels"]))
+        }
+        for assignment in result["assignments"]:
+            assignments_by_cluster[assignment["cluster"]].append(assignment)
+
+        for cluster_index, topic_label in enumerate(result["cluster_labels"]):
+            group = assignments_by_cluster[cluster_index]
+            with st.expander(
+                f"{topic_label} · {len(group)} documents",
+                expanded=True,
+            ):
+                rows = [
+                    {
+                        "Document ID": assignment["document_id"],
+                        "Title": by_id[assignment["document_id"]].get(
+                            "title", "Untitled document"
+                        ),
+                    }
+                    for assignment in group
+                ]
+                st.dataframe(
+                    pd.DataFrame(rows, columns=["Document ID", "Title"]),
+                    hide_index=True,
+                    width="stretch",
+                )
 
 
 def render() -> None:
