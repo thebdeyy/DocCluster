@@ -165,21 +165,13 @@ def _render_setup(
     result = st.session_state.get(CLUSTERING_RESULT_KEY)
     current_signature = tuple((record.get("id"), record.get("content")) for record in documents())
     if result and result.get("document_signature") == current_signature:
-        st.markdown("### Cluster assignments")
-        metric_columns = st.columns(3)
-        metric_columns[0].metric("Documents", len(result["labels"]))
-        metric_columns[1].metric("Iterations", result["n_iterations"])
-        metric_columns[2].metric("Final SSE", f"{result['sse_history'][-1]:.4f}")
-        st.caption(
-            f"Initialization: {result['initialization'].replace('_', ' ').title()} · "
-            f"Converged: {'yes' if result['converged'] else 'no'}"
-        )
+        st.markdown("### Topics and documents")
         by_id = {record["id"]: record for record in documents()}
         assignment_rows = [
             {
                 "Document ID": assignment["document_id"],
                 "Title": by_id[assignment["document_id"]].get("title", "Untitled document"),
-                "Cluster": assignment["cluster"] + 1,
+                "Topic": assignment["cluster_label"],
             }
             for assignment in result["assignments"]
         ]

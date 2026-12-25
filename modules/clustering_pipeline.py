@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Iterable, Mapping, Sequence
 from typing import Any
 
+from modules.cluster_labeling import label_clusters
 from modules.kmeans import fit
 from modules.preprocessing import preprocess_documents
 from modules.vectorizer import vectorize_documents
@@ -45,11 +46,17 @@ def cluster_documents(
         random_state=random_state,
     )
     labels = result["labels"]
+    cluster_labels = label_clusters(result["centroids"], vectorized["feature_names"])
     return {
         **result,
         "document_ids": document_ids,
+        "cluster_labels": cluster_labels,
         "assignments": [
-            {"document_id": identifier, "cluster": int(label)}
+            {
+                "document_id": identifier,
+                "cluster": int(label),
+                "cluster_label": cluster_labels[int(label)],
+            }
             for identifier, label in zip(document_ids, labels, strict=True)
         ],
         "tfidf_matrix": vectorized["matrix"],

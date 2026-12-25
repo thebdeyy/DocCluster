@@ -21,6 +21,11 @@ def test_pipeline_keeps_ids_and_labels_aligned(documents, initialization):
     assert result["document_ids"] == [record["id"] for record in documents]
     assert [row["document_id"] for row in result["assignments"]] == result["document_ids"]
     assert [row["cluster"] for row in result["assignments"]] == result["labels"].tolist()
+    assert len(result["cluster_labels"]) == 2
+    assert all(
+        row["cluster_label"] == result["cluster_labels"][row["cluster"]]
+        for row in result["assignments"]
+    )
     assert "red" not in result["feature_names"]
     assert len(result["processed_documents"]) == len(documents)
 
