@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from collections.abc import Sequence
 from typing import Any
 
@@ -63,7 +64,29 @@ def render_table(
     return None
 
 
-def render_details(document: dict[str, Any]) -> None:
+def _highlight_text(content: str, terms: Sequence[str]) -> str:
+    """Escape document text and highlight whole-word cluster terms."""
+    usable_terms = sorted({term for term in terms if term}, key=len, reverse=True)
+    if not usable_terms:
+        return esc(content)
+
+    pattern = re.compile(
+        r"(?<!\w)(?:" + "|".join(re.escape(term) for term in usable_terms) + r")(?!\w)",
+        re.IGNORECASE,
+    )
+    pieces: list[str] = []
+    cursor = 0
+    for match in pattern.finditer(content):
+        pieces.append(esc(content[cursor : match.start()]))
+        pieces.append(f'<mark class="cluster-highlight">{esc(match.group(0))}</mark>')
+        cursor = match.end()
+    pieces.append(esc(content[cursor:]))
+    return "".join(pieces)
+
+
+def render_details(
+    document: dict[str, Any], *, highlight_terms: Sequence[str] | None = None
+) -> None:
     """Render metadata and the full document text."""
     meta = [
         ("ID", str(document["id"])),
@@ -74,7 +97,12 @@ def render_details(document: dict[str, Any]) -> None:
         f'<span class="tag">{esc(label)} <strong>{esc(value)}</strong></span>'
         for label, value in meta
     )
+    content_html = (
+        _highlight_text(document["content"], highlight_terms or ())
+        if highlight_terms
+        else esc(document["content"])
+    )
     st.html(
         f'<div class="doc-meta">{pills}</div>'
-        f'<div class="doc-content">{esc(document["content"])}</div>'
+        f'<div class="doc-content">{content_html}</div>'
     )

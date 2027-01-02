@@ -43,15 +43,15 @@ def test_clustering_page_groups_documents_by_selected_k_without_run_metrics(k):
     app.button[0].click().run()
 
     assert len(app.dataframe) == k
-    displayed_ids = []
+    displayed_titles = []
     for table in app.dataframe:
         displayed = table.value
-        assert list(displayed.columns) == ["Document ID", "Title"]
-        displayed_ids.extend(displayed["Document ID"].tolist())
-    assert sorted(displayed_ids) == [
-        "DOC-0001",
-        "DOC-0002",
-        "DOC-0003",
-        "DOC-0004",
+        assert list(displayed.columns) == ["Title", "Source", "Category", "Preview"]
+        displayed_titles.extend(displayed["Title"].tolist())
+    assert sorted(displayed_titles) == [
+        "Apple orchard",
+        "Fruit harvest",
+        "Planet launch",
+        "Rocket orbit",
     ]
     assert not app.metric

@@ -733,6 +733,13 @@ table.dc-table.matrix td.is-main {
   overflow-y: auto;
 }
 
+.cluster-highlight {
+  background: color-mix(in srgb, var(--accent) 28%, transparent);
+  color: var(--text);
+  border-radius: 3px;
+  padding: 0 2px;
+}
+
 .dialog-actions {
   display: flex;
   justify-content: flex-end;
