@@ -46,3 +46,5 @@ exports/*
 # Local scratch data
 data/test/*
 !data/test/.gitkeep
+!data/test/README.md
+!data/test/doccluster_test_articles_64_labeled.csv
