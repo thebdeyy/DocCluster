@@ -19,8 +19,9 @@ def vectorize_documents(
 ) -> dict[str, Any]:
     """Fit a sparse TF-IDF matrix, preserving input order.
 
-    ``min_df`` and ``max_df`` control how many documents must contain a term.
-    The default keeps all terms; stricter limits can remove rare/common terms.
+    Unigrams and bigrams are retained so short phrases can distinguish topics;
+    sublinear TF reduces the impact of repeated words. ``min_df`` and ``max_df``
+    control how many documents must contain a term.
     """
     if not documents:
         raise VectorizationError("At least one document is required for TF-IDF.")
@@ -30,6 +31,8 @@ def vectorize_documents(
     vectorizer = TfidfVectorizer(
         lowercase=False,
         token_pattern=r"(?u)\b\w+\b",
+        ngram_range=(1, 2),
+        sublinear_tf=True,
         min_df=min_df,
         max_df=max_df,
     )
